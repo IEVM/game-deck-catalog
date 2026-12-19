@@ -1,0 +1,133 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The token can read the repository and nothing else. Jobs that need more ask for it.
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the run it replaces. Runs on main are never
+# cancelled, as each may end in a release; the release job takes its turn below.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Check games
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: check-jsonschema
+        run: pip install --quiet --requirement .github/requirements.txt
+
+      - name: Check with the newest GameDeck
+        run: .github/scripts/check-catalog.sh
+
+      - name: Pack
+        run: .github/scripts/build-catalog.sh catalog
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: catalog
+          path: catalog/
+          retention-days: 1
+
+  commits:
+    name: Commit messages
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Conventional Commits
+        run: .github/scripts/check-commit-messages.sh "$BASE" "$HEAD"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+
+  # Every green main whose manifests differ from the latest release's is a release, which
+  # GameDeck offers its owner to review and use.
+  release:
+    name: Release
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # One release at a time. A run waiting here is replaced by a newer one, whose release
+    # has its changes too.
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    permissions:
+      contents: write # the tag and the GitHub release
+      id-token: write # signing the attestation
+      attestations: write # storing it
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: catalog
+          path: catalog
+
+      # The steps after this one run only with a version. Without one, main has moved on,
+      # and the newer commit's release, which has this commit's changes too, must stay the
+      # latest; or the manifests are those of the latest release.
+      - name: Version
+        run: |
+          main=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$main" != "$GITHUB_SHA" ]; then
+            echo "::notice::Not released: main has moved on to $main, whose release has these changes too."
+            exit 0
+          fi
+
+          latest=$(gh release download --pattern catalog.tar.gz.sha256 --output - 2>/dev/null || true)
+          if [ "$latest" = "$(cat catalog/catalog.tar.gz.sha256)" ]; then
+            echo "::notice::Not released: the manifests are those of the latest release."
+            exit 0
+          fi
+
+          version=$(git ls-remote --tags --refs origin | sed 's|.*refs/tags/||' \
+            | .github/scripts/next-version.sh "$(date --utc +%Y.%m.%d)")
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        if: env.VERSION
+        with:
+          subject-path: catalog/catalog.tar.gz
+
+      - name: GitHub release
+        if: env.VERSION
+        run: |
+          gh release create "$VERSION" catalog/catalog.tar.gz catalog/catalog.tar.gz.sha256 \
+            --target "$GITHUB_SHA" --title "$VERSION" --generate-notes --notes "$(cat <<EOF
+          The games GameDeck knows, as of $VERSION. GameDeck downloads \`catalog.tar.gz\`, and uses it once its owner has seen what changed and agreed.
+
+          To check that this repository's workflow built the archive:
+
+          \`\`\`sh
+          gh attestation verify catalog.tar.gz --repo $GH_REPO
+          \`\`\`
+          EOF
+          )"
