@@ -1,13 +1,13 @@
 # GameDeck catalog
 
-The games [GameDeck](https://github.com/IEVM/game-deck) knows: one manifest for each game, which says how the game's server keeps its data, so the panel can find its world and update the game, and later back up and restore it.
+The games [GameDeck](https://github.com/IEVM/game-deck) knows: one manifest for each game, which says how the game's server keeps its data, so the panel can find its world, update the game, and back it up.
 
 ## The games
 
-| Game | Manifest | Updated from the panel |
-| --- | --- | --- |
-| Enshrouded | [`games/enshrouded.yaml`](games/enshrouded.yaml) | Yes |
-| Minecraft | [`games/minecraft.yaml`](games/minecraft.yaml) | Yes, with `VERSION=LATEST` |
+| Game | Manifest | Updated from the panel | Backed up while it runs |
+| --- | --- | --- | --- |
+| Enshrouded | [`games/enshrouded.yaml`](games/enshrouded.yaml) | Yes | No: stopped, then started again |
+| Minecraft | [`games/minecraft.yaml`](games/minecraft.yaml) | Yes, with `VERSION=LATEST` | Yes, over RCON, on the [`gamedeck_games` network](https://github.com/IEVM/game-deck/blob/main/docs/deployment.md#letting-the-panel-reach-game-servers) |
 
 A manifest describes what to do only in the steps GameDeck knows. It never names a container, an image setting or a folder of the host, so a catalog cannot make the panel do more than the panel already may. GameDeck's [manifest guide](https://github.com/IEVM/game-deck/blob/main/docs/game-manifests.md) explains the fields.
 
