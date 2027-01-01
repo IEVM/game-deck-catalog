@@ -4,10 +4,10 @@ The games [GameDeck](https://github.com/IEVM/game-deck) knows: one manifest for 
 
 ## The games
 
-| Game | Manifest | Updated from the panel | Backed up while it runs |
-| --- | --- | --- | --- |
-| Enshrouded | [`games/enshrouded.yaml`](games/enshrouded.yaml) | Yes | No: stopped, then started again |
-| Minecraft | [`games/minecraft.yaml`](games/minecraft.yaml) | Yes, with `VERSION=LATEST` | Yes, over RCON, on the [`gamedeck_games` network](https://github.com/IEVM/game-deck/blob/main/docs/deployment.md#letting-the-panel-reach-game-servers) |
+| Game | Manifest | Updated from the panel | Backed up while it runs | Players let in from the panel |
+| --- | --- | --- | --- | --- |
+| Enshrouded | [`games/enshrouded.yaml`](games/enshrouded.yaml) | Yes | No: stopped, then started again | No |
+| Minecraft | [`games/minecraft.yaml`](games/minecraft.yaml) | Yes, with `VERSION=LATEST` | Yes, over RCON, on the [`gamedeck_games` network](https://github.com/IEVM/game-deck/blob/main/docs/deployment.md#letting-the-panel-reach-game-servers) | Yes: those its [whitelist](https://github.com/IEVM/game-deck/blob/main/docs/game-manifests.md#letting-players-in) turned away, over RCON |
 
 A manifest describes what to do only in the steps GameDeck knows. It never names a container, an image setting or a folder of the host, so a catalog cannot make the panel do more than the panel already may. GameDeck's [manifest guide](https://github.com/IEVM/game-deck/blob/main/docs/game-manifests.md) explains the fields.
 

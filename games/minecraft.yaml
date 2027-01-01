@@ -1,6 +1,6 @@
 # Minecraft: Java Edition, as the itzg/minecraft-server image runs it. The server's data
 # folder is the one the image keeps at /data.
-schema: 3
+schema: 4
 id: minecraft
 name: Minecraft
 description: Java Edition, in the itzg/minecraft-server image.
@@ -14,13 +14,16 @@ update:
   - stop
   - start
   - wait-for-log: Done (
-# Backed up while it runs: told over RCON to stop saving and save everything, and to save
-# again after. The image turns RCON on and makes up its password, in server.properties.
+# The image turns RCON on and makes up its password, in server.properties.
 # The panel reaches it on the gamedeck_games network, which the server's compose joins.
+rcon:
+  settings: server.properties
+  enabled: enable-rcon
+  port: rcon.port
+  password: rcon.password
+# Backed up while it runs: told over RCON to stop saving and save everything, and to save
+# again after.
 backup:
   save: minecraft
-  rcon:
-    settings: server.properties
-    enabled: enable-rcon
-    port: rcon.port
-    password: rcon.password
+# The players the whitelist turned away are listed, from the log, and let in over RCON.
+whitelist: minecraft
